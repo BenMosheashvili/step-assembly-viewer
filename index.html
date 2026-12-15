@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STEP assembly viewer</title>
+<meta name="claude:search" content="A browser-based 3D CAD viewer for STEP and IGES assemblies exported from Creo, SolidWorks or other CAD tools. You drop in a file and orbit the model, browse the part tree, explode the assembly with a slider, cut a section plane, and measure distances between points. It looks like a CAD workstation: steel-grey panels, a large dark viewport and a red accent, with Hebrew and English labels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M16 3 28 10v12L16 29 4 22V10z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 3v13m0 0 12-6M16 16 4 10m12 6v13" stroke="var(--accent)" stroke-width="2.2"/></svg>
+    <div>
+      <h1 data-i18n="title">STEP assembly viewer</h1>
+      <p id="fileName" data-i18n="noFile">No file loaded</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="btnLeft" class="ghost only-narrow" data-i18n-title="parts" title="Parts"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></button>
+    <label class="btn primary" for="fileInput"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg><span data-i18n="open">Open STEP</span></label>
+    <input id="fileInput" type="file" accept=".stp,.step,.igs,.iges,.brep,.brp" hidden>
+    <button id="btnSample" class="btn" data-i18n="sample">Sample assembly</button>
+    <select id="quality" data-i18n-title="quality" title="Mesh quality">
+      <option value="draft" data-i18n="qDraft">Draft mesh</option>
+      <option value="normal" selected data-i18n="qNormal">Normal mesh</option>
+      <option value="fine" data-i18n="qFine">Fine mesh</option>
+    </select>
+    <button id="btnLang" class="btn ghost" title="Language">עברית</button>
+    <button id="btnHelp" class="btn ghost" aria-label="Help">?</button>
+    <button id="btnRight" class="ghost only-narrow" data-i18n-title="props" title="Properties"><svg viewBox="0 0 24 24"><path d="M12 8h.01M11 12h1v5h1"/><circle cx="12" cy="12" r="9"/></svg></button>
+  </div>
+</header>
+
+<main id="app">
+  <aside id="left" class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab on" data-tab="tree" data-i18n="parts">Parts</button>
+      <button role="tab" class="tab" data-tab="bom" data-i18n="bom">Bill of materials</button>
+    </div>
+    <div id="tabTree" class="tabBody">
+      <div class="row gap">
+        <input id="search" type="search" data-i18n-ph="search" placeholder="Search parts">
+        <button id="btnShowAll" class="btn small" data-i18n="showAll">Show all</button>
+      </div>
+      <div id="tree" class="tree" role="tree"></div>
+    </div>
+    <div id="tabBom" class="tabBody" hidden>
+      <div class="row gap">
+        <p class="muted" id="bomNote" data-i18n="bomNote">Identical parts are counted together.</p>
+        <button id="btnCopyBom" class="btn small" data-i18n="copyCsv">Copy CSV</button>
+      </div>
+      <div class="scroll"><table id="bom"><thead><tr><th data-i18n="qty">Qty</th><th data-i18n="part">Part</th><th data-i18n="massEach">Mass each</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </aside>
+
+  <section id="viewport">
+    <canvas id="c3d"></canvas>
+    <div id="labels"></div>
+    <canvas id="gizmo" width="96" height="96" aria-hidden="true"></canvas>
+    <div id="tip" hidden></div>
+
+    <div id="toolbar" class="floating">
+      <button data-cmd="fit" data-i18n-title="tFit" title="Fit all (F)"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      <span class="sep"></span>
+      <button data-view="iso" class="txt" data-i18n="vIso">Iso</button>
+      <button data-view="front" class="txt" data-i18n="vFront">Front</button>
+      <button data-view="top" class="txt" data-i18n="vTop">Top</button>
+      <button data-view="right" class="txt" data-i18n="vRight">Right</button>
+      <span class="sep"></span>
+      <button data-toggle="edges" class="on" data-i18n-title="tEdges" title="Edges (E)"><svg viewBox="0 0 24 24"><path d="M12 3 21 8v8l-9 5-9-5V8z"/></svg></button>
+      <button data-toggle="xray" data-i18n-title="tXray" title="X-ray (X)"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg></button>
+      <button data-toggle="section" data-i18n-title="tSection" title="Section cut (S)"><svg viewBox="0 0 24 24"><path d="M3 21 21 3M7 21h14V7"/></svg></button>
+      <button data-toggle="measure" data-i18n-title="tMeasure" title="Measure (M)"><svg viewBox="0 0 24 24"><path d="m3 17 14-14 4 4L7 21zM7 13l2 2m1-5 2 2m1-5 2 2"/></svg></button>
+    </div>
+
+    <div id="explodeBar" class="floating">
+      <label for="explode" data-i18n="explode">Explode</label>
+      <input id="explode" type="range" min="0" max="100" value="0">
+      <output id="explodeVal">0%</output>
+      <select id="explodeMode" data-i18n-title="explodeDir" title="Direction">
+        <option value="radial" data-i18n="radial">Radial</option>
+        <option value="x">X</option><option value="y">Y</option><option value="z">Z</option>
+      </select>
+      <button id="btnPlay" class="btn small" data-i18n="animate">Animate</button>
+    </div>
+
+    <div id="sectionBar" class="floating" hidden>
+      <span data-i18n="section">Section</span>
+      <div class="seg" id="secAxis"><button data-a="x" class="on">X</button><button data-a="y">Y</button><button data-a="z">Z</button></div>
+      <input id="secPos" type="range" min="0" max="1000" value="500">
+      <output id="secVal">0 mm</output>
+      <button id="secFlip" class="btn small" data-i18n="flip">Flip</button>
+    </div>
+
+    <div id="measureHint" class="floating hint" hidden data-i18n="measureHint">Click two points on the model. Points snap to corners.</div>
+
+    <div id="empty">
+      <div class="dropCard">
+        <svg viewBox="0 0 120 90" width="140" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><path d="M60 8 104 30v32L60 84 16 62V30z"/><path d="M60 8v38m0 0 44-16M60 46 16 30m44 16v38" stroke="var(--accent)"/><path d="M38 19 82 41M82 19 38 41" opacity=".25"/></g></svg>
+        <h2 data-i18n="dropTitle">Drop a STEP file from Creo here</h2>
+        <p data-i18n="dropText">Assemblies and parts in .stp, .step or .iges. The file is read in your browser and never uploaded.</p>
+        <div class="row gap center">
+          <label class="btn primary" for="fileInput" data-i18n="choose">Choose a file</label>
+          <button class="btn" id="btnSample2" data-i18n="sample">Sample assembly</button>
+        </div>
+        <p class="muted small" data-i18n="creoTip">In Creo: File, Save As, Save a Copy, type STEP (*.stp).</p>
+      </div>
+    </div>
+
+    <div id="dropOverlay" hidden><div data-i18n="dropNow">Release to open</div></div>
+
+    <div id="loading" hidden>
+      <div class="loadCard">
+        <div class="loadTitle" id="loadStage">Reading file</div>
+        <div class="bar"><i id="loadBar"></i></div>
+        <div class="muted small" id="loadInfo"></div>
+      </div>
+    </div>
+    <div id="toast" hidden></div>
+  </section>
+
+  <aside id="right" class="panel">
+    <section class="card" id="propsCard">
+      <h3 id="propsTitle" data-i18n="assembly">Assembly</h3>
+      <p id="propsSub" class="muted"></p>
+      <dl id="props" class="facts"></dl>
+      <div id="matRow" class="row gap">
+        <label for="material" data-i18n="material">Material</label>
+        <select id="material"></select>
+      </div>
+      <div class="row gap wrap" id="partActions">
+        <button class="btn small" id="btnFocus" data-i18n="focus">Zoom to</button>
+        <button class="btn small" id="btnIsolate" data-i18n="isolate">Isolate</button>
+        <button class="btn small" id="btnHide" data-i18n="hide">Hide</button>
+      </div>
+    </section>
+    <section class="card" id="measureCard">
+      <div class="row between"><h3 data-i18n="measurements">Measurements</h3><button class="btn small" id="btnClearMeas" data-i18n="clear">Clear</button></div>
+      <ol id="measList"></ol>
+      <p class="muted small" id="measEmpty" data-i18n="measEmpty">Turn on the ruler and click two points. Distances use true part positions, even when exploded.</p>
+    </section>
+    <section class="card">
+      <h3 data-i18n="display">Display</h3>
+      <div class="row between"><span data-i18n="upAxis">Up axis</span><div class="seg" id="upAxis"><button data-u="y" class="on">Y · Creo</button><button data-u="z">Z</button></div></div>
+      <div class="row between"><span data-i18n="grid">Floor grid</span><input type="checkbox" id="chkGrid" checked></div>
+    </section>
+  </aside>
+</main>
+
+<dialog id="help">
+  <h2 data-i18n="helpTitle">Shortcuts</h2>
+  <ul class="keys">
+    <li><kbd>F</kbd><span data-i18n="kFit">Fit everything in view</span></li>
+    <li><kbd>1</kbd>–<kbd>4</kbd><span data-i18n="kViews">Iso, front, top and right views</span></li>
+    <li><kbd>E</kbd><span data-i18n="kEdges">Show or hide edges</span></li>
+    <li><kbd>X</kbd><span data-i18n="kXray">X-ray around the selection</span></li>
+    <li><kbd>S</kbd><span data-i18n="kSection">Section cut</span></li>
+    <li><kbd>M</kbd><span data-i18n="kMeasure">Measure distance</span></li>
+    <li><kbd>H</kbd> / <kbd>I</kbd><span data-i18n="kHide">Hide or isolate the selection</span></li>
+    <li><kbd>Esc</kbd><span data-i18n="kEsc">Clear selection or cancel</span></li>
+  </ul>
+  <p class="muted" data-i18n="helpMouse">Left drag orbits, right drag pans, wheel zooms. Double-click a part to zoom to it.</p>
+  <form method="dialog"><button class="btn primary" data-i18n="close">Close</button></form>
+</dialog>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
