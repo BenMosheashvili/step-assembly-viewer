@@ -903,4 +903,3 @@ resize();
 
 // open the sample straight away when the page is opened with #sample
 if (location.hash === '#sample') loadSample();
-window.__viewer = { S, renderer, scene, camera, modelRoot, THREE };

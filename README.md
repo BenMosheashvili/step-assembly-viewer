@@ -4,6 +4,10 @@ A 3D viewer for CAD assemblies that runs entirely in the browser. Drop in a STEP
 
 ![Exploded view with the spur gear selected](docs/exploded.png)
 
+## בעברית
+
+צופה תלת־ממדי להרכבות CAD שרץ כולו בדפדפן. גוררים קובץ STEP מ-Creo (או מכל תוכנת CAD אחרת) ומקבלים: עץ חלקים עם הסתרה ובידוד, תצוגת פיצוץ עם הנפשה, חתך לפי ציר, מדידת מרחק בין נקודות עם נעילה לפינות, חישוב נפח, שטח פנים ומסה לפי חומר, ורשימת חלקים (BOM) שסופרת חלקים זהים. הקובץ מעובד במחשב שלך עם ליבת ה-CAD של OpenCascade ב-WebAssembly, ולא עולה לשום שרת. הממשק בעברית ובאנגלית.
+
 ## Features
 
 - **STEP, IGES and BREP import** with the real OpenCascade kernel ([occt-import-js](https://github.com/kovacsv/occt-import-js)), run in a Web Worker so the page stays responsive. Mesh quality can be set to draft, normal or fine.
@@ -38,6 +42,8 @@ Build a static site into `dist/`:
 npm run build
 npm run preview
 ```
+
+To put a live demo online for free, turn on GitHub Pages with a workflow that runs `npm ci && npm run build` and publishes `dist/`.
 
 The build is plain static files with relative paths, so `dist/` can be hosted anywhere (GitHub Pages, Netlify, a university server) or opened from a local web server. Add `#sample` to the address to load the sample assembly straight away.
 
